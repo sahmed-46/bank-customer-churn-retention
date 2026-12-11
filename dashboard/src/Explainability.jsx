@@ -38,7 +38,7 @@ export function DriverImportancePanel({ importance, labels }) {
   const data = importance.slice(0, IMPORTANCE_ROWS).map((item) => ({ ...item, label: labels[item.feature] }))
   return (
     <article className="chart-panel">
-      <div className="panel-heading"><div><p className="eyebrow">MODEL EXPLAINABILITY</p><h2>What drives churn risk</h2></div><span className="panel-context">mean |SHAP| · whole partition</span></div>
+      <div className="panel-heading"><div><p className="eyebrow">WHY CUSTOMERS MAY LEAVE</p><h2>What factors are linked to risk?</h2></div><span className="panel-context">whole customer group</span></div>
       <div className="chart-area explain-chart">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 4, right: 14, left: 4, bottom: 0 }}>
@@ -52,7 +52,7 @@ export function DriverImportancePanel({ importance, labels }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <p className="explain-note">Average size of each feature&apos;s push on the XGBoost score (log-odds). Click a customer below to see their own drivers.</p>
+      <p className="explain-note">Shows which customer characteristics most influence the likelihood-to-leave score. Select a customer below to see the reasons behind their priority.</p>
     </article>
   )
 }
@@ -86,7 +86,7 @@ export function CalibrationPanel({ rows }) {
   const { brier, points } = useMemo(() => (labeled ? calibrationBins(rows) : { brier: null, points: [] }), [rows, labeled])
   return (
     <article className="chart-panel">
-      <div className="panel-heading"><div><p className="eyebrow">MODEL EXPLAINABILITY</p><h2>Calibration</h2></div><span className="panel-context">{labeled ? `Brier score ${brier?.toFixed(4) ?? '—'}` : 'needs churn labels'}</span></div>
+      <div className="panel-heading"><div><p className="eyebrow">MODEL RELIABILITY</p><h2>Can we trust the percentages?</h2></div><span className="panel-context">{labeled ? `Probability error ${brier?.toFixed(4) ?? '—'}` : 'needs churn labels'}</span></div>
       {labeled && points.length ? (
         <div className="chart-area explain-chart">
           <ResponsiveContainer width="100%" height="100%">
@@ -103,7 +103,7 @@ export function CalibrationPanel({ rows }) {
       ) : (
         <EmptyState>{labeled ? 'No customers match these filters.' : 'New customers have no observed churn outcome yet, so calibration cannot be checked.'}</EmptyState>
       )}
-      <p className="explain-note">Observed churn rate per 10-point score bin. Points on the dashed diagonal mean the score can be read as a probability.</p>
+      <p className="explain-note">Compares the model&apos;s predicted likelihood with the actual leave rate. Points closer to the diagonal indicate more reliable percentages.</p>
     </article>
   )
 }
@@ -138,7 +138,7 @@ export function GainsPanel({ rows }) {
   const { labeled, points, at10, at20 } = useMemo(() => gainsCurve(rows), [rows])
   return (
     <article className="chart-panel">
-      <div className="panel-heading"><div><p className="eyebrow">MODEL EXPLAINABILITY</p><h2>Cumulative gains</h2></div><span className="panel-context">contacting customers by score, highest first</span></div>
+      <div className="panel-heading"><div><p className="eyebrow">OUTREACH EFFICIENCY</p><h2>How much value can outreach protect?</h2></div><span className="panel-context">contact highest-priority customers first</span></div>
       {rows.length ? (
         <>
           <div className="chart-area explain-chart">
@@ -158,9 +158,9 @@ export function GainsPanel({ rows }) {
             </ResponsiveContainer>
           </div>
           <div className="explain-stats">
-            {labeled && <div><span>CHURNERS IN TOP 20%</span><b>{percent(at20?.churners, 1)}</b></div>}
-            {labeled && <div><span>LIFT @ TOP 10%</span><b>{at10?.churners == null ? '—' : `${(at10.churners / at10.share).toFixed(1)}×`}</b></div>}
-            <div><span>LOSS COVERED BY TOP 20%</span><b>{percent(at20?.value, 1)}</b></div>
+            {labeled && <div><span>LEAVERS FOUND IN TOP 20%</span><b>{percent(at20?.churners, 1)}</b></div>}
+            {labeled && <div><span>OUTREACH EFFICIENCY AT 10%</span><b>{at10?.churners == null ? '—' : `${(at10.churners / at10.share).toFixed(1)}×`}</b></div>}
+            <div><span>VALUE AT RISK IN TOP 20%</span><b>{percent(at20?.value, 1)}</b></div>
           </div>
         </>
       ) : (

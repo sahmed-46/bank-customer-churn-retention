@@ -30,10 +30,10 @@ import { CalibrationPanel, CustomerDrivers, DriverImportancePanel, GainsPanel } 
 import './App.css'
 
 const PARTITIONS = [
-  { id: 'train', label: 'Training', note: 'In-sample' },
-  { id: 'validation', label: 'Validation', note: 'Model selection' },
-  { id: 'test', label: 'Test', note: 'Held out' },
-  { id: 'inference', label: 'New customers', note: 'Unlabeled batch' },
+  { id: 'train', label: 'Model development', note: 'Used to learn patterns' },
+  { id: 'validation', label: 'Model check', note: 'Used to tune the model' },
+  { id: 'test', label: 'Independent check', note: 'Held back for final review' },
+  { id: 'inference', label: 'Customers to act on', note: 'Current scoring batch' },
 ]
 
 const RISK_BANDS = [
@@ -66,8 +66,8 @@ const FILTER_DEFAULTS = {
   action: 'All actions',
   products: 'All products',
   riskBand: 'All risk bands',
-  tenure: [1, 30],
-  balance: [0, 250000],
+  tenure: [0, 100],
+  balance: [0, 10000000],
 }
 
 const BENCHMARKS = {
@@ -78,6 +78,7 @@ const BENCHMARKS = {
   XGBoost: {
     validation: { auc: 0.9996861698654125, prAuc: 0.997831176653169, recall5: 0.41, recall10: 0.82, recall20: 1 },
     test: { auc: 0.9998131505715718, prAuc: 0.9986731283975931 },
+    stress: { auc: 0.4307476817613303, prAuc: 0.051676735924491936, recall20: 0.09316770186335403, rmse: 0.2919792821920499 },
   },
 }
 
@@ -348,19 +349,24 @@ function App() {
       <main className="workspace">
         <header className="topbar">
           <div className="breadcrumb"><span>PORTFOLIO INTELLIGENCE</span><ArrowRight size={13} /><strong>CHURN / RETENTION</strong></div>
-          <div className="topbar-right"><span className="dataset-status"><i /> Saved model outputs</span><span className="topbar-divider" /><span className="model-version">XGBOOST · 300 TREES</span></div>
+          <div className="topbar-right"><span className="dataset-status"><i /> Decision support data</span><span className="topbar-divider" /><span className="model-version">RISK MODEL ACTIVE</span></div>
         </header>
 
         <section className="page-heading">
           <div>
-            <p className="eyebrow">BANK CUSTOMER RETENTION / 2024 SYNTHETIC DATA</p>
-            <h1>Retention signals<span>.</span></h1>
-            <p className="intro-copy">A scored portfolio view for directing retention effort toward customers with the highest expected loss.</p>
+            <p className="eyebrow">EXECUTIVE RETENTION OVERVIEW / CUSTOMER VALUE PROTECTION</p>
+            <h1>Protect customer value<span>.</span></h1>
+            <p className="intro-copy">Use this view to decide where retention effort can protect the most customer value, starting with customers most likely to leave.</p>
           </div>
           <div className="heading-actions">
             <div className="partition-size"><span>ACTIVE COHORT</span><strong>{numberTick(filteredRows.length)} <small>records</small></strong></div>
             <button className="export-button" onClick={exportFilteredRows}><ArrowDownToLine size={15} /> Export view</button>
           </div>
+        </section>
+
+        <section className="executive-brief" aria-label="How to use this dashboard">
+          <div><p className="eyebrow">EXECUTIVE BRIEF</p><h2>Where should we invest retention effort?</h2><p>Filter the portfolio, review the value at risk, then use the priority list to focus outreach on the customers with the greatest potential loss.</p></div>
+          <div className="brief-guide"><span>THREE-STEP DECISION FLOW</span><strong>1. Focus the cohort&nbsp;&nbsp; 2. Review value at risk&nbsp;&nbsp; 3. Assign the next action</strong></div>
         </section>
 
         <section className="partition-strip" aria-label="Select data partition">
@@ -375,37 +381,37 @@ function App() {
         </section>
 
         <section className="filter-bar" aria-label="Customer filters">
-          <div className="filter-title"><Filter size={15} /><span>FILTER COHORT</span></div>
-          <label className="filter-control"><span>Customer segment</span><select value={filters.segment} onChange={(event) => setFilter('segment', event.target.value)}><option>{FILTER_DEFAULTS.segment}</option>{filterOptions.segments.map((segment) => <option key={segment}>{segment}</option>)}</select><ChevronDown size={13} /></label>
-          <label className="filter-control action-filter"><span>Retention action</span><select value={filters.action} onChange={(event) => setFilter('action', event.target.value)}><option>{FILTER_DEFAULTS.action}</option>{filterOptions.actions.map((action) => <option key={action} value={action}>{action.replaceAll('_', ' ')}</option>)}</select><ChevronDown size={13} /></label>
-          <label className="filter-control compact-filter"><span>Products</span><select value={filters.products} onChange={(event) => setFilter('products', event.target.value)}><option>{FILTER_DEFAULTS.products}</option>{filterOptions.products.map((product) => <option key={product} value={product}>{product} products</option>)}</select><ChevronDown size={13} /></label>
-          <label className="filter-control compact-filter"><span>Risk band</span><select value={filters.riskBand} onChange={(event) => setFilter('riskBand', event.target.value)}><option>{FILTER_DEFAULTS.riskBand}</option>{RISK_BANDS.map((band) => <option key={band.id}>{band.id}</option>)}</select><ChevronDown size={13} /></label>
-          <div className="range-control"><div><span>Tenure</span><b>{filters.tenure[0]}–{filters.tenure[1]} yr</b></div><div className="dual-range"><input aria-label="Minimum tenure" type="range" min="1" max={Math.max(1, maxTenure)} value={filters.tenure[0]} onChange={(event) => setFilter('tenure', [Math.min(Number(event.target.value), filters.tenure[1]), filters.tenure[1]])} /><input aria-label="Maximum tenure" type="range" min="1" max={Math.max(1, maxTenure)} value={filters.tenure[1]} onChange={(event) => setFilter('tenure', [filters.tenure[0], Math.max(Number(event.target.value), filters.tenure[0])])} /></div></div>
-          <label className="range-control balance-range"><div><span>Balance ≤</span><b>{currencyFormat.format(filters.balance[1])}</b></div><input aria-label="Maximum balance" type="range" min="0" max={Math.max(1, maxBalance)} value={Math.min(filters.balance[1], Math.max(1, maxBalance))} onChange={(event) => setFilter('balance', [filters.balance[0], Number(event.target.value)])} /></label>
+          <div className="filter-title"><Filter size={15} /><span>NARROW THE VIEW</span></div>
+          <label className="filter-control"><span>Customer group</span><select value={filters.segment} onChange={(event) => setFilter('segment', event.target.value)}><option>{FILTER_DEFAULTS.segment}</option>{filterOptions.segments.map((segment) => <option key={segment}>{segment}</option>)}</select><ChevronDown size={13} /></label>
+          <label className="filter-control action-filter"><span>Suggested next step</span><select value={filters.action} onChange={(event) => setFilter('action', event.target.value)}><option>{FILTER_DEFAULTS.action}</option>{filterOptions.actions.map((action) => <option key={action} value={action}>{action.replaceAll('_', ' ')}</option>)}</select><ChevronDown size={13} /></label>
+          <label className="filter-control compact-filter"><span>Products held</span><select value={filters.products} onChange={(event) => setFilter('products', event.target.value)}><option>{FILTER_DEFAULTS.products}</option>{filterOptions.products.map((product) => <option key={product} value={product}>{product} products</option>)}</select><ChevronDown size={13} /></label>
+          <label className="filter-control compact-filter"><span>Likelihood to leave</span><select value={filters.riskBand} onChange={(event) => setFilter('riskBand', event.target.value)}><option>{FILTER_DEFAULTS.riskBand}</option>{RISK_BANDS.map((band) => <option key={band.id}>{band.id}</option>)}</select><ChevronDown size={13} /></label>
+          <div className="range-control"><div><span>Relationship length</span><b>{filters.tenure[0]}–{filters.tenure[1]} yr</b></div><div className="dual-range"><input aria-label="Minimum relationship length" type="range" min="0" max={Math.max(1, maxTenure)} value={filters.tenure[0]} onChange={(event) => setFilter('tenure', [Math.min(Number(event.target.value), filters.tenure[1]), filters.tenure[1]])} /><input aria-label="Maximum relationship length" type="range" min="0" max={Math.max(1, maxTenure)} value={filters.tenure[1]} onChange={(event) => setFilter('tenure', [filters.tenure[0], Math.max(Number(event.target.value), filters.tenure[0])])} /></div></div>
+          <label className="range-control balance-range"><div><span>Balance up to</span><b>{currencyFormat.format(filters.balance[1])}</b></div><input aria-label="Maximum balance" type="range" min="0" max={Math.max(1, maxBalance)} value={Math.min(filters.balance[1], Math.max(1, maxBalance))} onChange={(event) => setFilter('balance', [filters.balance[0], Number(event.target.value)])} /></label>
           <button className="reset-button" onClick={resetFilters} title="Reset filters" aria-label="Reset filters"><RotateCcw size={15} /></button>
         </section>
 
         <section className="metric-grid" aria-label={`${currentPartition?.label} metrics`}>
           {partition === 'inference' ? (
             <>
-              <MetricCard icon={<UsersRound size={16} />} label="CUSTOMERS SCORED" value={numberTick(filteredRows.length)} note="New-customer inference batch" />
-              <MetricCard icon={<ShieldAlert size={16} />} label="HIGH-RISK CUSTOMERS" value={numberTick(filteredRows.filter((row) => row.churnScore >= 0.9).length)} note={formatPercent(filteredRows.length ? filteredRows.filter((row) => row.churnScore >= 0.9).length / filteredRows.length : 0) + ' of selected batch'} accent="coral" />
-              <MetricCard icon={<Banknote size={16} />} label="EXPECTED LOST VALUE" value={currencyFormat.format(totalExpectedLoss)} note="Risk-weighted estimated customer value" accent="gold" />
-              <MetricCard icon={<BadgeCheck size={16} />} label="OUTREACH ASSIGNED" value={numberTick(recommendedRows)} note={`${formatPercent(filteredRows.length ? recommendedRows / filteredRows.length : 0)} of selected batch`} accent="blue" />
+              <MetricCard icon={<UsersRound size={16} />} label="CUSTOMERS IN VIEW" value={numberTick(filteredRows.length)} note="Customers matching the current filters" />
+              <MetricCard icon={<ShieldAlert size={16} />} label="URGENT RETENTION CASES" value={numberTick(filteredRows.filter((row) => row.churnScore >= 0.9).length)} note={formatPercent(filteredRows.length ? filteredRows.filter((row) => row.churnScore >= 0.9).length / filteredRows.length : 0) + ' have a 90%+ likelihood to leave'} accent="coral" />
+              <MetricCard icon={<Banknote size={16} />} label="VALUE AT RISK" value={currencyFormat.format(totalExpectedLoss)} note="Estimated customer value exposed if customers leave" accent="gold" />
+              <MetricCard icon={<BadgeCheck size={16} />} label="CUSTOMERS TO CONTACT" value={numberTick(recommendedRows)} note={`${formatPercent(filteredRows.length ? recommendedRows / filteredRows.length : 0)} have a recommended outreach action`} accent="blue" />
             </>
           ) : (
             <>
-              <MetricCard icon={<ChartNoAxesCombined size={16} />} label="ROC AUC" value={formatPercent(metrics?.auc, 2)} note={metrics?.auc == null ? 'Requires churners and non-churners' : partition === 'train' ? 'In-sample XGBoost score' : 'XGBoost scored output'} accent="teal" />
-              <MetricCard icon={<Crosshair size={16} />} label="PR AUC" value={formatPercent(metrics?.prAuc, 2)} note={`Churn prevalence ${formatPercent(metrics?.prevalence)}`} accent="gold" />
-              <MetricCard icon={<ShieldAlert size={16} />} label="RECALL @ TOP 20%" value={formatPercent(metrics?.recall20)} note="Share of churners in the highest-risk fifth" accent="coral" />
-              <MetricCard icon={<Banknote size={16} />} label="EXPECTED LOST VALUE" value={currencyFormat.format(totalExpectedLoss)} note={`${currencyFormat.format(targetedValue)} attached to outreach actions`} accent="blue" />
+              <MetricCard icon={<ChartNoAxesCombined size={16} />} label="RISK RANKING QUALITY" value={formatPercent(metrics?.auc, 2)} note={metrics?.auc == null ? 'Needs both churned and retained customers' : 'How well the model ranks likely leavers first'} accent="teal" />
+              <MetricCard icon={<Crosshair size={16} />} label="RARE-OUTCOME QUALITY" value={formatPercent(metrics?.prAuc, 2)} note={`Useful when churn is uncommon · ${formatPercent(metrics?.prevalence)} churn rate`} accent="gold" />
+              <MetricCard icon={<ShieldAlert size={16} />} label="CHURNERS CAPTURED IN TOP 20%" value={formatPercent(metrics?.recall20)} note="Share of churners found in the first fifth of the queue" accent="coral" />
+              <MetricCard icon={<Banknote size={16} />} label="VALUE AT RISK" value={currencyFormat.format(totalExpectedLoss)} note={`${currencyFormat.format(targetedValue)} linked to recommended outreach`} accent="blue" />
             </>
           )}
         </section>
 
         <section className="chart-grid" aria-label="Interactive churn charts">
           <article className="chart-panel wide-panel">
-            <div className="panel-heading"><div><p className="eyebrow">RISK DISTRIBUTION</p><h2>Score concentration</h2></div><span className="panel-context">{numberTick(riskBandBaseCount)} customers · click a band to filter</span></div>
+            <div className="panel-heading"><div><p className="eyebrow">LIKELIHOOD TO LEAVE</p><h2>How many customers are at each risk level?</h2></div><span className="panel-context">{numberTick(riskBandBaseCount)} customers · select a level to focus the view</span></div>
             <div className="chart-area score-chart">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={scoreTrend} margin={{ top: 12, right: 12, left: -18, bottom: 2 }}>
@@ -425,7 +431,7 @@ function App() {
           </article>
 
           <article className="chart-panel">
-            <div className="panel-heading"><div><p className="eyebrow">PORTFOLIO MIX</p><h2>Customer segment</h2></div><span className="panel-context">click a segment</span></div>
+            <div className="panel-heading"><div><p className="eyebrow">CUSTOMER GROUPS</p><h2>Who is in the portfolio?</h2></div><span className="panel-context">select a group to focus the view</span></div>
             <div className="chart-area donut-area">
               <div className="segment-stack" role="group" aria-label="Select customer segment">
                 {segmentChartData.map((entry) => <button key={entry.name} className={filters.segment !== FILTER_DEFAULTS.segment && filters.segment !== entry.name ? 'muted-slice' : ''} style={{ width: `${(entry.count / Math.max(1, segmentBaseRows.length)) * 100}%`, backgroundColor: entry.fill }} title={`${entry.name}: ${numberTick(entry.count)} customers`} aria-label={`Filter by ${entry.name}, ${numberTick(entry.count)} customers`} onClick={() => toggleFilter('segment', entry.name, FILTER_DEFAULTS.segment)} />)}
@@ -436,7 +442,7 @@ function App() {
           </article>
 
           <article className="chart-panel">
-            <div className="panel-heading"><div><p className="eyebrow">RETENTION PROGRAM</p><h2>Recommended action</h2></div><span className="panel-context">click an action to filter</span></div>
+            <div className="panel-heading"><div><p className="eyebrow">RETENTION PLAN</p><h2>What should we do next?</h2></div><span className="panel-context">select an action to focus the view</span></div>
             <div className="chart-area action-chart">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={actionChartData} layout="vertical" margin={{ top: 8, right: 14, left: 8, bottom: 0 }}>
@@ -454,13 +460,14 @@ function App() {
 
           <article className="chart-panel benchmark-panel">
             <div className="panel-heading"><div><p className="eyebrow">NOTEBOOK BENCHMARKS</p><h2>Model comparison</h2></div><button className="text-button" onClick={() => setShowBenchmarks((value) => !value)}>{showBenchmarks ? 'Hide table' : 'View table'} <ArrowRight size={13} /></button></div>
-            <p className="benchmark-note">Saved evaluation outputs · untouched validation and test cohorts · XGBoost is the selected model</p>
+            <p className="benchmark-note">Saved evaluation outputs · original cohorts plus the 10,000-record shifted stress test · XGBoost is the selected model</p>
             <div className="benchmark-summary">
               <div><span>VALIDATION AUC</span><b>{formatPercent(BENCHMARKS.XGBoost.validation.auc, 2)}</b><small>+{((BENCHMARKS.XGBoost.validation.auc - BENCHMARKS.Logistic.validation.auc) * 100).toFixed(2)} pts vs logistic</small></div>
               <div><span>TEST AUC</span><b>{formatPercent(BENCHMARKS.XGBoost.test.auc, 2)}</b><small>held-out generalization</small></div>
               <div><span>TEST PR-AUC</span><b>{formatPercent(BENCHMARKS.XGBoost.test.prAuc, 2)}</b><small>imbalanced-class metric</small></div>
+              <div><span>STRESS-TEST AUC</span><b>{formatPercent(BENCHMARKS.XGBoost.stress.auc, 2)}</b><small>10k shifted cohort · RMSE {BENCHMARKS.XGBoost.stress.rmse.toFixed(3)}</small></div>
             </div>
-            {showBenchmarks && <div className="benchmark-table-wrap"><table className="benchmark-table"><thead><tr><th>Model</th><th>Partition</th><th>ROC AUC</th><th>PR AUC</th><th>Recall @ 20%</th></tr></thead><tbody>{['Logistic', 'XGBoost'].flatMap((model) => ['validation', 'test'].map((set) => { const result = BENCHMARKS[model][set]; return <tr key={`${model}-${set}`}><td>{model}</td><td>{set}</td><td>{formatPercent(result.auc, 2)}</td><td>{formatPercent(result.prAuc, 2)}</td><td>{result.recall20 == null ? '—' : formatPercent(result.recall20)}</td></tr> }))}</tbody></table></div>}
+            {showBenchmarks && <div className="benchmark-table-wrap"><table className="benchmark-table"><thead><tr><th>Model</th><th>Partition</th><th>ROC AUC</th><th>PR AUC</th><th>Recall @ 20%</th></tr></thead><tbody>{['Logistic', 'XGBoost'].flatMap((model) => ['validation', 'test'].map((set) => { const result = BENCHMARKS[model][set]; return <tr key={`${model}-${set}`}><td>{model}</td><td>{set}</td><td>{formatPercent(result.auc, 2)}</td><td>{formatPercent(result.prAuc, 2)}</td><td>{result.recall20 == null ? '—' : formatPercent(result.recall20)}</td></tr> })).concat(<tr key="XGBoost-stress"><td>XGBoost</td><td>stress test</td><td>{formatPercent(BENCHMARKS.XGBoost.stress.auc, 2)}</td><td>{formatPercent(BENCHMARKS.XGBoost.stress.prAuc, 2)}</td><td>{formatPercent(BENCHMARKS.XGBoost.stress.recall20)}</td></tr>)}</tbody></table></div>}
           </article>
         </section>
 
@@ -471,15 +478,15 @@ function App() {
         </section>
 
         <section className="customer-section" id="customer-list">
-          <div className="customer-section-head"><div><p className="eyebrow">PRIORITIZATION QUEUE</p><h2>{partition === 'inference' ? 'New customer recommendations' : `${currentPartition?.label} scored customers`}</h2><p>{numberTick(filteredRows.length)} matching records · sorted by expected lost value</p></div><label className="search-box"><span className="sr-only">Search customer cohort</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search segment or action" /></label></div>
+          <div className="customer-section-head"><div><p className="eyebrow">RETENTION PRIORITY LIST</p><h2>{partition === 'inference' ? 'Customers to prioritize' : `${currentPartition?.label} results`}</h2><p>{numberTick(filteredRows.length)} matching customers · highest value at risk first</p></div><label className="search-box"><span className="sr-only">Search customers</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search customers or next steps" /></label></div>
           <div className="table-wrap">
-            <table className="customer-table"><thead><tr><th>Record</th><th>Customer segment</th><th>Retention segment</th><th>Churn risk</th><th>Expected lost value</th><th>Tenure</th><th>Products</th><th>Recommended action</th></tr></thead><tbody>{rankedRows.map((row) => <tr key={`${partition}-${row.sourceIndex}`} className={selectedRow?.sourceIndex === row.sourceIndex ? 'selected-row' : ''} onClick={() => setSelectedRow(selectedRow?.sourceIndex === row.sourceIndex ? null : row)}><td><span className="record-id">#{numberTick(row.sourceIndex + 1)}</span></td><td>{row.customerSegment}</td><td><span className="segment-chip">{row.segment.replaceAll('_', ' ')}</span></td><td><span className={`risk-pill risk-${getRiskBand(row.churnScore).toLowerCase()}`}><i />{formatPercent(row.churnScore, 2)}</span></td><td className="money-cell">{currencyFormat.format(row.expectedLoss)}</td><td>{row.tenure} yr</td><td>{row.products}</td><td><span className="action-text">{row.action.replaceAll('_', ' ')}</span></td></tr>)}</tbody></table>
+            <table className="customer-table"><thead><tr><th>Customer</th><th>Bank segment</th><th>Customer profile</th><th>Likelihood to leave</th><th>Value at risk</th><th>Relationship length</th><th>Products held</th><th>Suggested next step</th></tr></thead><tbody>{rankedRows.map((row) => <tr key={`${partition}-${row.sourceIndex}`} className={selectedRow?.sourceIndex === row.sourceIndex ? 'selected-row' : ''} onClick={() => setSelectedRow(selectedRow?.sourceIndex === row.sourceIndex ? null : row)}><td><span className="record-id">Customer #{numberTick(row.sourceIndex + 1)}</span></td><td>{row.customerSegment}</td><td><span className="segment-chip">{row.segment.replaceAll('_', ' ')}</span></td><td><span className={`risk-pill risk-${getRiskBand(row.churnScore).toLowerCase()}`}><i />{formatPercent(row.churnScore, 2)}</span></td><td className="money-cell">{currencyFormat.format(row.expectedLoss)}</td><td>{row.tenure} yr</td><td>{row.products}</td><td><span className="action-text">{row.action.replaceAll('_', ' ')}</span></td></tr>)}</tbody></table>
             {rankedRows.length === 0 && <div className="empty-table">No customers match these filters.</div>}
           </div>
-          {selectedRow && <div className="selection-detail"><div><span className="eyebrow">SELECTED RECORD · #{numberTick(selectedRow.sourceIndex + 1)}</span><p>{selectedRow.segment.replaceAll('_', ' ')} / {getRiskBand(selectedRow.churnScore)} risk</p></div><strong>{currencyFormat.format(selectedRow.expectedLoss)} <small>expected lost value</small></strong><span className="selection-meta">Score {formatPercent(selectedRow.churnScore, 2)} · {selectedRow.tenure} year tenure · {selectedRow.products} products</span><div className="selection-drivers"><span className="eyebrow">TOP DRIVERS · SHAP LOG-ODDS</span><CustomerDrivers drivers={currentDrivers.drivers} error={currentDrivers.error} /></div></div>}
+          {selectedRow && <div className="selection-detail"><div><span className="eyebrow">SELECTED CUSTOMER · #{numberTick(selectedRow.sourceIndex + 1)}</span><p>{selectedRow.segment.replaceAll('_', ' ')} / {getRiskBand(selectedRow.churnScore)} likelihood to leave</p></div><strong>{currencyFormat.format(selectedRow.expectedLoss)} <small>value at risk</small></strong><span className="selection-meta">Likelihood to leave {formatPercent(selectedRow.churnScore, 2)} · {selectedRow.tenure} year relationship · {selectedRow.products} products held</span><div className="selection-drivers"><span className="eyebrow">WHY THIS CUSTOMER IS PRIORITIZED</span><CustomerDrivers drivers={currentDrivers.drivers} error={currentDrivers.error} /></div></div>}
         </section>
 
-        <footer className="page-footer"><span>Source: {data.manifest.datasets[datasetName].source} · {numberTick(activeRows.length)} scored rows in view</span><span>{partition === 'train' ? 'TRAINING METRICS ARE IN-SAMPLE AND MAY OVERSTATE PERFORMANCE' : partition === 'inference' ? 'INFERENCE BATCH HAS NO LABELED CHURN OUTCOME' : 'CHURN SCORE IS A MODEL ESTIMATE, NOT A GUARANTEE'}</span></footer>
+        <footer className="page-footer"><span>Source: {data.manifest.datasets[datasetName].source} · {numberTick(activeRows.length)} customers in this cohort</span><span>{partition === 'train' ? 'MODEL DEVELOPMENT RESULTS MAY OVERSTATE PERFORMANCE' : partition === 'inference' ? 'CURRENT SCORING BATCH · USE AS A PRIORITIZATION GUIDE' : 'LIKELIHOOD TO LEAVE IS A MODEL ESTIMATE, NOT A GUARANTEE'}</span></footer>
       </main>
     </div>
   )
